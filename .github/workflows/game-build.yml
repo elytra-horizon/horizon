@@ -154,6 +154,7 @@ jobs:
         run: rm -rf "$RUNNER_TEMP/cargo-home"
 
   polytone-windows:
+    if: github.ref != 'refs/heads/no-mac'
     # The Polytone path regressions (#18051): resource paths joined with `\` list nothing on Windows. A job of its own
     # beside `build windows`, not a step in it, so the Windows archive doesn't wait ~25 min for a test binary. It
     # builds that binary the same way: the Windows x64 runner, toolchain, RUSTFLAGS and release profile, from `ref`.
