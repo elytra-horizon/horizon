@@ -43,9 +43,8 @@ jobs:
           fi
   build:
     needs: fresh
-    if: needs.fresh.outputs.needed == 'true'
+    if: needs.fresh.outputs.needed == 'true' && github.ref != 'refs/heads/no-mac'
     name: build ${{ matrix.name }}
-    if: github.ref != 'refs/heads/no-mac'
     strategy:
       fail-fast: false
       matrix:
