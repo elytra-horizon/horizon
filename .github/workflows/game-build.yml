@@ -197,25 +197,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: linux
-            os: ubuntu-22.04
-            dir: horizon-linux-x86_64
-            asset: horizon-linux-x86_64.tar.gz
-            # The server build too: packaging/server/install.sh installs it on Linux.
-            server_dir: horizon-server-linux-x86_64
-            server_asset: horizon-server-linux-x86_64.tar.gz
-          - name: linux-musl
-            os: ubuntu-22.04
-            musl: true
-            dir: horizon-linux-musl-x86_64
-            asset: horizon-linux-musl-x86_64.tar.gz
           - name: windows
             os: windows-latest
             dir: horizon-windows-x64
             asset: horizon-windows-x64.zip
             exe: .exe
             pe_arch: x64
-            # The C runtime linked in, so the game runs without the Visual C++ redistributable.
             rustflags: -C target-feature=+crt-static
           - name: windows-arm64
             os: windows-11-vs2026-arm
@@ -224,7 +211,6 @@ jobs:
             asset: horizon-windows-arm64.zip
             exe: .exe
             pe_arch: arm64
-            # The ARM64 runner builds and runs native ARM64 executables; keep the C runtime in the archive.
             rustflags: -C target-feature=+crt-static
     runs-on: ${{ matrix.mac && ((inputs.trusted || github.repository == 'elytra-horizon/horizon') && (vars.MAC_RUNNER || 'macos-15') || fromJSON('["self-hosted", "macOS", "horizon-nightly"]')) || matrix.os }}
     # Notarizing the zip can take a few minutes. The hosted Windows and Linux release builds alone took 35–40 min
