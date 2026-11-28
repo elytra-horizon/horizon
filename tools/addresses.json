@@ -8,6 +8,7 @@
   ],
   "vanilla": {
     "aka.ms": "vanilla's help links (CommonLinks), opened on a click",
+    "bugs.mojang.com": "vanilla's bug tracker links (CommonLinks), opened on a click",
     "api.minecraftservices.com": "Minecraft services: profile, keys, certificates",
     "api.mojang.com": "names' UUIDs, as the vanilla launcher looks them up",
     "discovery.minecraftservices.com": "MinecraftServicesEnvironment.PROD's discovery document",

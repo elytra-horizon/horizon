@@ -57,8 +57,9 @@ out; nothing starts a new Microsoft sign-in.
 
 - A fork, port or derived launcher that signs players in with ely.by registers its own application,
   or overrides `HORIZON_ELYBY_CLIENT_ID`, and must not ship, embed or fetch this fork's client ID.
-- The MIT licence covers the code, not the app registration: copying the code gives no right to use
-  another build's OAuth application.
+- The licence ([GNU LGPL-3.0-or-later](../LICENSE), and [MIT](../LICENSES/MIT.txt) for earlier code)
+  covers the code, not the app registration: copying the code gives no right to use another build's
+  OAuth application.
 - The maintainer may restrict, rotate or revoke the application at any time, which breaks every
   build that uses it.
 
