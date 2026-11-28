@@ -333,7 +333,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ needs.pick.outputs.dry_run }}
         run: |
-          if ! python3 tools/release_train.py gate --kind game --smoke dist/smoke-test.json --blockers; then
+          if [[ "$GITHUB_REF" == refs/heads/no-mac ]]; then
+            echo "::warning::no smoke report on the no-mac branch; hosted runners have no prepared Minecraft"
+          elif ! python3 tools/release_train.py gate --kind game --smoke dist/smoke-test.json --blockers; then
             [[ "$DRY_RUN" == true ]] || { echo "::error::Nothing published"; exit 1; }
             echo "::warning::A real run would publish nothing"
           fi
@@ -381,6 +383,8 @@ jobs:
           else
             echo "::warning::horizon-macos-x64.zip is missing: the Nightly goes out without it (Intel Macs keep their build)"
           fi
+          smoke=(); if [[ -f dist/smoke-test.json ]]; then smoke=(dist/smoke-test.json)
+          else echo "::warning::no smoke-test.json: the no-mac branch has none"; fi
           # A pre-release, never GitHub's latest: the latest stays the last vX.Y.Z, which launchers and servers from
           # before the Nightly-only switch keep (they don't read Nightlies).
           [[ "$GITHUB_REF" == refs/heads/no-mac ]] || python3 tools/ci/nightly.py require-sdk "$SHA"
@@ -394,7 +398,7 @@ jobs:
             ${intel[@]+"${intel[@]}"} \
             "dist/horizon-server-linux-x86_64.tar.gz#Nightly dedicated server for Linux (horizon-server-linux-x86_64.tar.gz)" \
             "dist/horizon-source.tar.gz#Source of this Nightly, commit ${SHA:0:7} (horizon-source.tar.gz; kept for good as the tag $SOURCE_TAG)" \
-            dist/sdk.json dist/SHA256SUMS "${signature[@]}" dist/smoke-test.json
+            dist/sdk.json dist/SHA256SUMS "${signature[@]}" ${smoke[@]+"${smoke[@]}"}
           python3 tools/ci/nightly.py keep-source "$SHA" "$DATE"
           python3 tools/ci/nightly.py prune --days 7
       - name: Dry run, the nightly that would be published
