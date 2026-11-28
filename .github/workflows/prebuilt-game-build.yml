@@ -43,7 +43,7 @@ jobs:
           fi
   build:
     needs: fresh
-    if: needs.fresh.outputs.needed == 'true' && github.ref != 'refs/heads/no-mac'
+    if: needs.fresh.outputs.needed == 'true'
     name: build ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -59,9 +59,6 @@ jobs:
           - name: windows
             os: windows-latest
             target: x86_64-pc-windows-gnu
-          - name: macos
-            os: macos-15
-            target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:
