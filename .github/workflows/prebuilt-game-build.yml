@@ -45,6 +45,7 @@ jobs:
     needs: fresh
     if: needs.fresh.outputs.needed == 'true'
     name: build ${{ matrix.name }}
+    if: github.ref != 'refs/heads/no-mac'
     strategy:
       fail-fast: false
       matrix:

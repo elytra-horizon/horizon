@@ -72,7 +72,7 @@ jobs:
     # goes to the Mac mini's nightly runner (macOS + horizon-nightly: ludovics-mac-mini-nightly, beside the one that
     # runs pull requests' parity jobs, so a nightly never waits behind their queue), never the release runner
     # (MAC_RUNNER: ludovics-mac-mini-release) nor parity-main's.
-    runs-on: ${{ (inputs.trusted || github.repository == 'elytra-horizon/horizon') && (vars.MAC_RUNNER || 'macos-15') || fromJSON('["self-hosted", "macOS", "horizon-nightly"]') }}
+    runs-on: ${{ github.ref == 'refs/heads/no-mac' && 'ubuntu-22.04' || ((inputs.trusted || github.repository == 'elytra-horizon/horizon') && (vars.MAC_RUNNER || 'macos-15') || fromJSON('["self-hosted", "macOS", "horizon-nightly"]')) }}
     # Three full preparations (two isolated, one batched) besides the compile, and up to 60 min of waiting for turns
     # at compiling on the Mac (tools/compile_lock.py), shared by the job's compiles.
     timeout-minutes: 150
@@ -215,17 +215,6 @@ jobs:
             pe_arch: arm64
             # The ARM64 runner builds and runs native ARM64 executables; keep the C runtime in the archive.
             rustflags: -C target-feature=+crt-static
-          - name: macos
-            mac: true
-            dir: horizon-macos-arm64
-            asset: horizon-macos-arm64.zip
-          # Intel Macs: built on the same runner for another target; its checks and smoke test run the x86_64
-          # programs under Rosetta 2.
-          - name: macos-x64
-            mac: true
-            target: x86_64-apple-darwin
-            dir: horizon-macos-x64
-            asset: horizon-macos-x64.zip
     runs-on: ${{ matrix.mac && ((inputs.trusted || github.repository == 'elytra-horizon/horizon') && (vars.MAC_RUNNER || 'macos-15') || fromJSON('["self-hosted", "macOS", "horizon-nightly"]')) || matrix.os }}
     # Notarizing the zip can take a few minutes. The hosted Windows and Linux release builds alone took 35–40 min
     # on 2026-11-18 (run 44227464218), past the old 40. Windows x64 took 76-77 min on 2026-11-19/20 with the Polytone

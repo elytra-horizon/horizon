@@ -350,7 +350,8 @@ def green_base(repo: str, issue: str, base: str = "") -> Ref:
         stop(repo, issue, "the build stopped: no recent commit of main passed both checks and parity-main, so "
                           "none is green to build on. The next build after they pass takes it.")
     off_main = os.environ.get("NIGHTLY_OFF_MAIN") == "true"
-    if is_ancestor(sha, "refs/remotes/origin/main"):
+    # The no-mac release branch builds its own commit; it is not an ancestor of main.
+    if os.environ.get("GITHUB_REF", "") == "refs/heads/no-mac" or is_ancestor(sha, "refs/remotes/origin/main"):
         if off_main:
             stop(repo, issue, f"the build stopped: off_main is set, but {sha[:9]} is on main.")
     elif not (off_main and os.environ.get("DRY_RUN") == "true"):

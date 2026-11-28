@@ -84,7 +84,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: launcher-${{ github.ref == 'refs/heads/main' && 'release' || github.ref }}
+  group: launcher-${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/no-mac') && 'release' || github.ref }}
   cancel-in-progress: false
 
 env:
@@ -114,7 +114,7 @@ jobs:
         env:
           DISPATCH_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
-          main=false; [[ "$GITHUB_REF" == refs/heads/main ]] && main=true
+          main=false; [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/heads/no-mac ]] && main=true
           dry_run=true; [[ $main == true && "$DISPATCH_DRY_RUN" != true ]] && dry_run=false
           { echo "main=$main"; echo "dry_run=$dry_run"; } >> "$GITHUB_OUTPUT"
       - id: decide
@@ -155,17 +155,6 @@ jobs:
             os: ubuntu-22.04
             asset: horizon-launcher-linux-x86_64.tar.gz
             binary: horizon-launcher
-          - name: macos
-            mac: true
-            asset: horizon-launcher-macos-arm64.zip
-            binary: horizon-launcher
-            mac_arch: arm64
-          - name: macos-x64
-            mac: true
-            target: x86_64-apple-darwin
-            asset: horizon-launcher-macos-x64.zip
-            binary: horizon-launcher
-            mac_arch: x64
           - name: windows
             os: windows-latest
             asset: horizon-launcher-windows-x64.zip
@@ -200,8 +189,8 @@ jobs:
       HORIZON_CURSEFORGE_API_KEY: ${{ secrets.HORIZON_CURSEFORGE_API_KEY }}
       # The release's version and tag, built in (launcher/src/backend.rs VERSION and own_tag: the tag says which
       # line it is on, docs/versioning.md); a launcher branch's build keeps Cargo.toml's.
-      HORIZON_LAUNCHER_VERSION: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main') && needs.decide.outputs.version || '' }}
-      HORIZON_LAUNCHER_TAG: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main') && needs.decide.outputs.tag || '' }}
+      HORIZON_LAUNCHER_VERSION: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/no-mac') && needs.decide.outputs.version || '' }}
+      HORIZON_LAUNCHER_TAG: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/no-mac') && needs.decide.outputs.tag || '' }}
     defaults:
       run:
         working-directory: launcher
@@ -539,7 +528,8 @@ jobs:
           shopt -s nullglob
           files=(dist/horizon-launcher-* dist/elytra-horizon*)
           signature=(); [[ -f dist/SHA256SUMS.sig ]] && signature=(dist/SHA256SUMS.sig)
-          gh release create "$TAG" --target "${{ needs.decide.outputs.head }}" --title "$(cat notes/title.txt)" \
+          prerelease=(); [[ "$GITHUB_REF" == refs/heads/no-mac ]] && prerelease=(--prerelease)
+          gh release create "$TAG" "${prerelease[@]}" --target "${{ needs.decide.outputs.head }}" --title "$(cat notes/title.txt)" \
             --notes-file notes/body.md --latest=false "${files[@]}" dist/SHA256SUMS "${signature[@]}"
       - name: Dry run, the release that would be published
         if: needs.decide.outputs.dry_run == 'true'

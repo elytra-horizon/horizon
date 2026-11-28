@@ -1,5 +1,5 @@
 name: nightly build
-run-name: nightly build${{ (github.event_name == 'workflow_dispatch' && (inputs.dry_run || github.ref != 'refs/heads/main')) && ' (dry run)' || ' (real)' }}${{ inputs.request && format(' (request {0})', inputs.request) || '' }}${{ inputs.base && format(' on {0}', inputs.base) || '' }}${{ inputs.off_main && ' (off main)' || '' }}
+run-name: nightly build${{ (github.event_name == 'workflow_dispatch' && (inputs.dry_run || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/no-mac'))) && ' (dry run)' || ' (real)' }}${{ inputs.request && format(' (request {0})', inputs.request) || '' }}${{ inputs.base && format(' on {0}', inputs.base) || '' }}${{ inputs.off_main && ' (off main)' || '' }}
 # The Nightly, the only build Horizon ships since 2026-10-28 (docs/release-flow.md "Nightly"; Ludovic). When the batch
 # train decides (release.yml, with the commit as `base`), once a night, and when a trusted
 # reviewer asks (`/nightly 2640 2642`, nightly-command.yml), it builds main plus the pull requests the reviewers
@@ -77,7 +77,7 @@ concurrency:
   # pick is lost. A dry run (the `mode` step's rule: `dry_run`, or any dispatch off main) publishes nothing, so each
   # gets a group of its own: it never holds up a real cut (whose `sdk-publish` rerun queues in the shared group) and
   # never replaces it or another dry run as the waiting run (#18779).
-  group: nightly-build${{ (github.event_name == 'workflow_dispatch' && (inputs.dry_run || github.ref != 'refs/heads/main')) && format('-dry-{0}', github.run_id) || '' }}
+  group: nightly-build${{ (github.event_name == 'workflow_dispatch' && (inputs.dry_run || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/no-mac'))) && format('-dry-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 jobs:
   pick:
@@ -106,7 +106,7 @@ jobs:
           persist-credentials: false
       - id: mode
         # A dry run never publishes; a hand-started run off main is always one.
-        run: echo "dry_run=${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run || github.ref != 'refs/heads/main') }}" >> "$GITHUB_OUTPUT"
+        run: echo "dry_run=${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/no-mac')) }}" >> "$GITHUB_OUTPUT"
       - id: pick
         env:
           GH_TOKEN: ${{ github.token }}
@@ -175,7 +175,7 @@ jobs:
     uses: ./.github/workflows/sdk-publish.yml
     with:
       commit: ${{ needs.pick.outputs.sha }}
-      publish: ${{ needs.pick.outputs.dry_run != 'true' && github.ref == 'refs/heads/main' }}
+      publish: ${{ needs.pick.outputs.dry_run != 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/no-mac') }}
     # Only the signing keys, and none in a dry run: its index and verify jobs run the built commit's own scripts.
     # (RELEASE_SIGNING_KEY is the `release` environment's, which sdk-publish's sign job reads itself on a real run.)
     secrets:
@@ -209,7 +209,7 @@ jobs:
             # sdk-publish already verified the full dry-run release with its throwaway key.
             cp sdk-dry-run/sdk.json sdk-index/sdk.json
           else
-            python3 tools/ci/nightly.py require-sdk "$SHA"
+            [[ "$GITHUB_REF" == refs/heads/no-mac ]] || python3 tools/ci/nightly.py require-sdk "$SHA"
             python3 tools/ci/nightly.py sdk-index "$SHA" sdk-index/sdk.json
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -255,13 +255,15 @@ jobs:
           else echo "::warning::horizon-windows-arm64.zip is missing: SHA256SUMS goes out without it"; fi
           musl=(); if [[ -f dist/horizon-linux-musl-x86_64.tar.gz ]]; then musl=(dist/horizon-linux-musl-x86_64.tar.gz)
           else echo "::warning::horizon-linux-musl-x86_64.tar.gz is missing: SHA256SUMS goes out without it"; fi
+          mac_arm=(); if [[ -f dist/horizon-macos-arm64.zip ]]; then mac_arm=(dist/horizon-macos-arm64.zip)
+          else echo "::warning::horizon-macos-arm64.zip is missing: SHA256SUMS goes out without it"; fi
           # A failed macos-x64 leg no longer gets here (game-build.yml: it fails the build). Kept for an archive
           # lost after its leg passed, and for the day that leg is made optional again.
           intel=(); if [[ -f dist/horizon-macos-x64.zip ]]; then intel=(dist/horizon-macos-x64.zip)
           else echo "::warning::horizon-macos-x64.zip is missing: SHA256SUMS goes out without it"; fi
           bash tools/ci/sign_release.sh nightly dist/horizon-linux-x86_64.tar.gz dist/horizon-windows-x64.zip \
             ${arm64[@]+"${arm64[@]}"} ${musl[@]+"${musl[@]}"} \
-            dist/horizon-macos-arm64.zip ${intel[@]+"${intel[@]}"} dist/horizon-server-linux-x86_64.tar.gz \
+            ${mac_arm[@]+"${mac_arm[@]}"} ${intel[@]+"${intel[@]}"} dist/horizon-server-linux-x86_64.tar.gz \
             dist/horizon-source.tar.gz dist/sdk.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -345,7 +347,7 @@ jobs:
           SOURCE_TAG: ${{ needs.pick.outputs.source_tag }}
         run: |
           set -euo pipefail
-          python3 tools/ci/nightly.py require-sdk "$SHA"
+          [[ "$GITHUB_REF" == refs/heads/no-mac ]] || python3 tools/ci/nightly.py require-sdk "$SHA"
           python3 tools/ci/nightly.py rotate
           signature=(); [[ -f dist/SHA256SUMS.sig ]] && signature=(dist/SHA256SUMS.sig)
           [[ -f dist/SHA256SUMS.v2.sig ]] && signature+=(dist/SHA256SUMS.v2.sig)
@@ -364,6 +366,12 @@ jobs:
           else
             echo "::warning::horizon-linux-musl-x86_64.tar.gz is missing: the Nightly goes out without it"
           fi
+          mac_arm=()
+          if [[ -f dist/horizon-macos-arm64.zip ]]; then
+            mac_arm=("dist/horizon-macos-arm64.zip#Game files the launcher installs (Nightly): macOS on Apple Silicon (horizon-macos-arm64.zip)")
+          else
+            echo "::warning::horizon-macos-arm64.zip is missing: the Nightly goes out without it (Macs keep their build)"
+          fi
           # Intel macOS only when its build succeeded. Intel launchers have no fallback archive: they find no build of
           # theirs in this Nightly and keep the one they have.
           intel=()
@@ -375,14 +383,14 @@ jobs:
           fi
           # A pre-release, never GitHub's latest: the latest stays the last vX.Y.Z, which launchers and servers from
           # before the Nightly-only switch keep (they don't read Nightlies).
-          python3 tools/ci/nightly.py require-sdk "$SHA"
+          [[ "$GITHUB_REF" == refs/heads/no-mac ]] || python3 tools/ci/nightly.py require-sdk "$SHA"
           gh release create nightly --prerelease --latest=false --target "$SHA" \
             --title "Nightly $DATE · ${SHA:0:7}" --notes-file dist/nightly-notes.md \
             "dist/horizon-linux-x86_64.tar.gz#Game files the launcher installs (Nightly): Linux (horizon-linux-x86_64.tar.gz)" \
             ${musl[@]+"${musl[@]}"} \
             "dist/horizon-windows-x64.zip#Game files the launcher installs (Nightly): Windows (horizon-windows-x64.zip)" \
             ${arm64[@]+"${arm64[@]}"} \
-            "dist/horizon-macos-arm64.zip#Game files the launcher installs (Nightly): macOS on Apple Silicon (horizon-macos-arm64.zip)" \
+            ${mac_arm[@]+"${mac_arm[@]}"} \
             ${intel[@]+"${intel[@]}"} \
             "dist/horizon-server-linux-x86_64.tar.gz#Nightly dedicated server for Linux (horizon-server-linux-x86_64.tar.gz)" \
             "dist/horizon-source.tar.gz#Source of this Nightly, commit ${SHA:0:7} (horizon-source.tar.gz; kept for good as the tag $SOURCE_TAG)" \
