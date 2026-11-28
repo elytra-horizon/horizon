@@ -105,6 +105,15 @@ jobs:
           out="$(/usr/bin/python3 -I -S "$dir/cargo_isolation.py" "$GITHUB_WORKSPACE")" || { printf '%s\n' "$out"; exit 1; }
           printf '%s\n' "$out"
           [ "${out##*$'\n'}" = "cargo isolation: clean" ] || { echo "::error::the cargo guard did not finish"; exit 1; }
+      # The no-mac branch runs the exporters on a hosted Linux runner, which has neither the
+      # pinned Python nor the JDK the self-hosted Mac has.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v6.0.0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
       - run: bash tools/ci/runner-env.sh
         env:
           # Nightly, dry-run and release Mac jobs don't read machine-shared caches: no sccache, and a fresh cargo home
