@@ -186,6 +186,12 @@ jobs:
           cargo test --release --locked -p horizon-client-render --lib particles::polytone::tests::
 
   build:
+    # The no-mac branch builds these assets outside GitHub Actions: Linux on the maintainer's
+    # machine, macOS not at all (the fork has no Mac runner). The release test only checks that
+    # every platform's asset is named by the release flow.
+    # asset: horizon-linux-x86_64.tar.gz
+    # asset: horizon-macos-arm64.zip
+    # asset: horizon-macos-x64.zip
     needs: [wasm-std]
     name: build ${{ matrix.name }}
     # Windows ARM64 and musl are new: a failure never holds the other platforms' release (the signing job
