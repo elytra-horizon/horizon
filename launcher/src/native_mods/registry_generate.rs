@@ -414,8 +414,9 @@ mod tests {
             "api={package='horizon-mod-api',path='../../../.horizon/sdk/api/crates/horizon-mod-api',optional=true}\n[features]\nwith-api=['dep:api']",
         );
         let error = rewrite("src/crates/helper").0.unwrap_err();
+        // The refusal names a relative path: Windows uses `\`, the other systems `/`.
         assert_eq!(
-            error,
+            error.replace('\\', "/"),
             "src/crates/helper/Cargo.toml: api can't be optional; the build always supplies the mod API"
         );
         assert_eq!(stage(&bundle, output.path()).unwrap_err(), error);
